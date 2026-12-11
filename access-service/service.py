@@ -1,4 +1,3 @@
-import re
 import uuid
 
 ACTIVE, INACTIVE, SUSPENDED = "ACTIVE", "INACTIVE", "SUSPENDED"
@@ -33,8 +32,11 @@ class User:
         self.password_hash = password_hash
         self.status = ACTIVE
 
-    def deactivate(self): self.status = INACTIVE
-    def activate(self): self.status = ACTIVE
+    def deactivate(self):
+        self.status = INACTIVE
+
+    def activate(self):
+        self.status = ACTIVE
 
 
 class AuthService:
@@ -44,7 +46,7 @@ class AuthService:
     def register(self, full_name, email, password):
         if not full_name or not full_name.strip():
             raise ValueError("Full name is required")
-        if not EMAIL_RE.match(email or ""):
+        if not is_valid_email(email or ""):
             raise ValueError("Invalid email")
         if len(password or "") < 8:
             raise ValueError("Password must be at least 8 characters")
@@ -79,7 +81,7 @@ class AccountService:
                 raise ValueError("Full name is required")
             user.full_name = full_name.strip()
         if email is not None:
-            if not EMAIL_RE.match(email):
+            if not is_valid_email(email):
                 raise ValueError("Invalid email")
             user.email = email.strip().lower()
         self.audit.record("ACCOUNT_UPDATED", "USER", user_id, {})
@@ -89,7 +91,12 @@ class AccountService:
         user = self.users.find_by_id(user_id)
         if user is None:
             raise NotFoundError("User not found")
-        return {"user_id": user.id, "full_name": user.full_name, "email": user.email, "status": user.status}
+        return {
+            "user_id": user.id,
+            "full_name": user.full_name,
+            "email": user.email,
+            "status": user.status,
+        }
 
 
 class RbacService:
@@ -118,13 +125,17 @@ class AuditService:
     def record(self, action, resource_type, resource_id, metadata):
         if not action:
             raise ValueError("Action is required")
-        return self.logs.append({"action": action, "resource_type": resource_type,
-                                 "resource_id": resource_id, "metadata": metadata})
+        return self.logs.append({
+            "action": action,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "metadata": metadata,
+        })
 
     def search(self, action=None, actor_id=None):
         logs = self.logs.find({})
         if action:
-            logs = [l for l in logs if l["action"] == action]
+            logs = [log for log in logs if log["action"] == action]
         if actor_id:
-            logs = [l for l in logs if l.get("actor_id") == actor_id]
+            logs = [log for log in logs if log.get("actor_id") == actor_id]
         return logs
