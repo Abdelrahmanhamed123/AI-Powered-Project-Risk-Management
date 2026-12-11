@@ -1,7 +1,8 @@
-"""User & Access Service (FR1-FR4)."""
-import re, uuid
+import re
+import uuid
 
 ACTIVE, INACTIVE, SUSPENDED = "ACTIVE", "INACTIVE", "SUSPENDED"
+
 
 def is_valid_email(email: str) -> bool:
     if not email or any(ch.isspace() for ch in email):
@@ -15,8 +16,13 @@ def is_valid_email(email: str) -> bool:
     domain_labels = domain_part.split(".")
     return all(len(label) > 0 for label in domain_labels)
 
-class NotFoundError(Exception): pass
-class DuplicateEmailError(Exception): pass
+
+class NotFoundError(Exception):
+    pass
+
+
+class DuplicateEmailError(Exception):
+    pass
 
 
 class User:
