@@ -2,8 +2,7 @@ pipeline {
     agent any
 
     environment {
-        PYTHONPATH = 'access-service'
-        REGISTRY   = 'ghcr.io'
+        PYTHONPATH = "access-service:dependency-service:project-service:reports-service:risk-ai"
     }
 
     stages {
@@ -16,32 +15,22 @@ pipeline {
         stage('Unit Tests & Coverage') {
             steps {
                 sh '''
-                    python3 -m pip install --upgrade pip
+                    python3 -m pip install --upgrade pip --break-system-packages || python3 -m pip install --upgrade pip
                     if [ -f access-service/requirements.txt ]; then
-                        pip install -r access-service/requirements.txt
+                        python3 -m pip install -r access-service/requirements.txt --break-system-packages || python3 -m pip install -r access-service/requirements.txt
                     fi
-                    pip install pytest pytest-cov httpx fastapi
+                    python3 -m pip install pytest pytest-cov fastapi httpx --break-system-packages || python3 -m pip install pytest pytest-cov fastapi httpx
                     python3 -m pytest access-service/tests --cov=access-service --cov-report=term-missing --cov-report=xml:coverage.xml
                 '''
             }
         }
 
-        stage('SonarCloud Quality Gate') {
-            steps {
-                echo "Run SonarCloud scanner using SONAR_TOKEN and coverage.xml, then verify Quality Gate status."
-            }
-        }
-
         stage('Docker Build') {
-            when {
-                branch 'main'
-            }
             steps {
                 sh '''
-                    for svc in access-service dependency-service project-service reports-service risk-ai; do
-                        echo "Building Docker image for ${svc}..."
-                        docker build -t ${REGISTRY}/abdelrahmanhamed123/${svc}:latest ./${svc}
-                    done
+                    if [ -f access-service/Dockerfile ]; then
+                        docker build -t apprm-access-service:jenkins-demo -f access-service/Dockerfile access-service
+                    fi
                 '''
             }
         }
@@ -49,10 +38,10 @@ pipeline {
 
     post {
         success {
-            echo "CI/CD pipeline completed successfully."
+            echo 'Jenkins pipeline succeeded! Ready for PM2 demo.'
         }
         failure {
-            echo "CI/CD pipeline failed; inspect stage logs for details."
+            echo 'Jenkins pipeline failed; check Console Output for details.'
         }
     }
 }
