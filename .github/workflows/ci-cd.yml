@@ -2,9 +2,13 @@ name: CI/CD Pipeline for APPRM
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   unit-tests:
@@ -20,41 +24,60 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
           if [ -f access-service/requirements.txt ]; then pip install -r access-service/requirements.txt; fi
-          pip install pytest pytest-cov fastapi httpx
+          pip install pytest==9.0.2 pytest-cov==7.0.0 httpx==0.28.1 fastapi==0.115.6
 
-      - name: Run unit tests with coverage
+      - name: Run pytest with coverage
         env:
-          PYTHONPATH: access-service:dependency-service:project-service:reports-service:risk-ai
+          PYTHONPATH: access-service
         run: |
-          pytest access-service/tests --cov=access-service --cov-report=term-missing --cov-report=xml:coverage.xml
+          python -m pytest access-service/tests --cov=access-service --cov-report=term-missing --cov-report=xml:coverage.xml
 
-      - name: Upload coverage report artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: coverage.xml
-
-  sonarcloud:
-    name: SonarCloud Code Analysis
-    needs: unit-tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Download coverage report
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-report
-
-      - name: SonarCloud Scan
+      - name: SonarQube Scan
         uses: SonarSource/sonarcloud-github-action@master
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=Abdelrahmanhamed123_AI-Powered-Project-Risk-Management
+            -Dsonar.organization=abdelrahmanhamed123
+            -Dsonar.sources=access-service
+            -Dsonar.tests=access-service/tests
+            -Dsonar.python.coverage.reportPaths=coverage.xml
+            -Dsonar.coverage.exclusions=**/tests/**,**/__init__.py,**/main.py
+            -Dsonar.exclusions=**/.github/**
+
+  build-and-push:
+    needs: unit-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [access-service, dependency-service, project-service, reports-service, risk-ai]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lowercase repository owner name
+        run: |
+          echo "REPO_OWNER=$(echo ${{ github.repository_owner }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.REPO_OWNER }}/${{ matrix.service }}:latest
