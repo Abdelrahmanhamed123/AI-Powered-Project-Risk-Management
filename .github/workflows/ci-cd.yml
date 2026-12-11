@@ -41,15 +41,9 @@ jobs:
         uses: SonarSource/sonarcloud-github-action@master
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
+          with:
           args: >
-            -Dsonar.projectKey=Abdelrahmanhamed123_AI-Powered-Project-Risk-Management
-            -Dsonar.organization=abdelrahmanhamed123
-            -Dsonar.sources=access-service
-            -Dsonar.tests=access-service/tests
-            -Dsonar.python.coverage.reportPaths=coverage.xml
-            -Dsonar.coverage.exclusions=**/tests/**,**/__init__.py,**/main.py
-            -Dsonar.exclusions=**/.github/**
+                -Dsonar.python.coverage.reportPaths=coverage.xml
 
   build-and-push:
     needs: unit-tests
