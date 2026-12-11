@@ -2,7 +2,18 @@
 import re, uuid
 
 ACTIVE, INACTIVE, SUSPENDED = "ACTIVE", "INACTIVE", "SUSPENDED"
-EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def is_valid_email(email: str) -> bool:
+    if not email or any(ch.isspace() for ch in email):
+        return False
+    parts = email.split("@")
+    if len(parts) != 2:
+        return False
+    local_part, domain_part = parts
+    if not local_part or "." not in domain_part:
+        return False
+    domain_labels = domain_part.split(".")
+    return all(len(label) > 0 for label in domain_labels)
 
 class NotFoundError(Exception): pass
 class DuplicateEmailError(Exception): pass
